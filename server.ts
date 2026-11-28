@@ -15,7 +15,7 @@ const SUBMISSIONS_FILE = path.join(DATA_DIR, 'submissions.json');
 const CONFIG_FILE = path.join(DATA_DIR, 'config.json');
 
 const DEFAULT_WEBHOOK_URL =
-  'https://script.google.com/macros/s/AcJqEcaf2e4NE25MH156rjvZEYiLqLp3gx-N4416Pdq1DaUWDOpNbf7XcKBjqx0BgRLwBk4XLs3B/exec';
+  'https://script.google.com/macros/s/AKfycbxZ8s3kurXLPHzQywGe4bClxQOhLgxI7yMJZIzShgObD3GNAFrmM1bXdvjMwbpLQmHJgA/exec';
 
 interface SubmissionRecord {
   id: string;

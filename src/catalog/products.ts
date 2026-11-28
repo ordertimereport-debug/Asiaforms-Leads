@@ -15,7 +15,7 @@ export const ASIAFORMS_LOGO_URL =
   'https://asiaforms.com/cdn/shop/files/Logo.PC._PNG_300x.png?v=1793686850';
 
 export const DEFAULT_WEBHOOK_URL =
-  'https://script.google.com/macros/s/AcJqEcaf2e4NE25MH156rjvZEYiLqLp3gx-N4416Pdq1DaUWDOpNbf7XcKBjqx0BgRLwBk4XLs3B/exec';
+  'https://script.google.com/macros/s/AKfycbxZ8s3kurXLPHzQywGe4bClxQOhLgxI7yMJZIzShgObD3GNAFrmM1bXdvjMwbpLQmHJgA/exec';
 
 export const PRODUCTS: ProductSpec[] = [
   {

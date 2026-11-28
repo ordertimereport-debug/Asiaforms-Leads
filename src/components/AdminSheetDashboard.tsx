@@ -554,25 +554,112 @@ export const AdminSheetDashboard: React.FC<AdminSheetDashboardProps> = ({
   };
 
   const handleTestWebhook = async () => {
+    const urlToTest = webhookInput.trim();
+    if (!urlToTest) {
+      setWebhookTestResult({
+        ok: false,
+        message: 'Please enter a Google Apps Script Web App URL.',
+      });
+      return;
+    }
+    if (!urlToTest.startsWith('https://script.google.com/')) {
+      setWebhookTestResult({
+        ok: false,
+        message: 'Webhook URL must start with https://script.google.com/',
+      });
+      return;
+    }
+
     setIsTestingWebhook(true);
     setWebhookTestResult(null);
+
+    const testPayload = {
+      id: `TEST-${Date.now().toString(36).toUpperCase()}`,
+      submittedAt: new Date().toISOString(),
+      shopName: 'Test Verification Entry',
+      district: 'Chennai',
+      city: 'Chennai',
+      contact: '9999999999',
+      products: { '2 inch - 57mm x 13mtr': 'Type: Plain 48 GSM | Qty: 10' },
+      bioBagNote: 'Webhook connection test from Asiaforms Admin',
+    };
+
     try {
-      const res = await fetch('/api/webhook/test', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ webhookUrl: webhookInput.trim() }),
-      });
-      const data = (await res.json()) as { ok: boolean; error?: string | null };
-      if (data.ok) {
-        setWebhookTestResult({
-          ok: true,
-          message: 'Success! Apps Script accepted the test row and responded cleanly.',
+      let handledByServer = false;
+      try {
+        const res = await fetch('/api/webhook/test', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ webhookUrl: urlToTest }),
         });
-      } else {
-        setWebhookTestResult({
-          ok: false,
-          message: data.error || 'Apps Script webhook did not accept the request.',
-        });
+        const contentType = res.headers.get('content-type') || '';
+        if (res.status !== 404 && res.status !== 405 && contentType.includes('application/json')) {
+          handledByServer = true;
+          const data = (await res.json()) as { ok: boolean; error?: string | null };
+          if (data.ok) {
+            setWebhookTestResult({
+              ok: true,
+              message: 'Success! Apps Script accepted the test row and responded cleanly.',
+            });
+          } else {
+            setWebhookTestResult({
+              ok: false,
+              message: data.error || 'Apps Script webhook did not accept the request.',
+            });
+          }
+        }
+      } catch {
+        // Static hosting fallback below
+      }
+
+      if (!handledByServer) {
+        try {
+          const directRes = await fetch(urlToTest, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(testPayload),
+          });
+          const text = await directRes.text();
+          try {
+            const parsed = JSON.parse(text) as { result?: string; error?: string };
+            if (parsed.result === 'error' || parsed.error) {
+              setWebhookTestResult({
+                ok: false,
+                message: parsed.error || 'Apps Script returned an error.',
+              });
+            } else {
+              setWebhookTestResult({
+                ok: true,
+                message: 'Success! Apps Script accepted the test row — check your Google Sheet.',
+              });
+            }
+          } catch {
+            if (directRes.ok) {
+              setWebhookTestResult({
+                ok: true,
+                message: 'Test request sent! Check your Google Sheet to confirm the test row appeared.',
+              });
+            } else {
+              setWebhookTestResult({
+                ok: false,
+                message: `Apps Script responded with HTTP ${directRes.status}. Verify "Who has access" is set to "Anyone".`,
+              });
+            }
+          }
+        } catch {
+          await fetch(urlToTest, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(testPayload),
+          });
+          setWebhookTestResult({
+            ok: true,
+            message:
+              'Test request sent to Google Apps Script! Check your Google Sheet for the test row (ensure deployment "Who has access" is set to "Anyone").',
+          });
+        }
       }
     } catch (err) {
       setWebhookTestResult({
