@@ -1,0 +1,8 @@
+{
+  "name": "Asiaforms - Get Your Offer Price",
+  "description": "Customer offer inquiry form and Google Sheets lead sync for Asiaforms thermal paper rolls, barcode stickers, ribbon, and bio bags.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
