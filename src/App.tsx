@@ -1,17 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import { User } from 'firebase/auth';
 import { Lock } from 'lucide-react';
-import { AppConfig, SubmissionRecord } from './data/products';
+import { AppConfig, DEFAULT_WEBHOOK_URL, SubmissionRecord } from './data/products';
 import { CustomerForm } from './components/CustomerForm';
 import { AdminSheetDashboard } from './components/AdminSheetDashboard';
 import { googleSignIn, initAuth, logout } from './lib/googleAuth';
 
 function isAdminLocation(): boolean {
   if (typeof window === 'undefined') return false;
+  const path = window.location.pathname;
   return (
     window.location.hash === '#admin' ||
-    window.location.pathname === '/admin' ||
-    window.location.pathname === '/admin/'
+    path === '/admin' ||
+    path === '/admin/' ||
+    path.endsWith('/admin') ||
+    path.endsWith('/admin/')
   );
 }
 
@@ -63,16 +66,39 @@ export default function App() {
     setIsLoading(true);
     try {
       const res = await fetch('/api/submissions');
-      if (!res.ok) return;
-      const data = await res.json();
-      if (Array.isArray(data.submissions)) {
-        setSubmissions(data.submissions);
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const data = await res.json();
+        if (Array.isArray(data.submissions)) {
+          setSubmissions(data.submissions);
+        }
+        if (data.config) {
+          setConfig(data.config);
+        }
+        return;
       }
-      if (data.config) {
-        setConfig(data.config);
+      throw new Error('Static mode');
+    } catch {
+      try {
+        const rawSubs = localStorage.getItem('asiaforms_submissions');
+        if (rawSubs) {
+          const parsed = JSON.parse(rawSubs);
+          if (Array.isArray(parsed)) setSubmissions(parsed);
+        }
+        const rawCfg = localStorage.getItem('asiaforms_config');
+        if (rawCfg) {
+          setConfig(JSON.parse(rawCfg) as AppConfig);
+        } else {
+          setConfig({
+            spreadsheetId: null,
+            spreadsheetTitle: null,
+            sheetName: null,
+            webhookUrl: import.meta.env.VITE_APPS_SCRIPT_URL || DEFAULT_WEBHOOK_URL,
+          });
+        }
+      } catch {
+        // ignore storage error
       }
-    } catch (err) {
-      console.error('Failed to load submissions:', err);
     } finally {
       setIsLoading(false);
     }
@@ -101,7 +127,8 @@ export default function App() {
 
   const navigateToCustomerForm = () => {
     if (typeof window !== 'undefined') {
-      window.history.pushState(null, '', '/');
+      const cleanPath = window.location.pathname.replace(/\/admin\/?$/, '/') || '/';
+      window.history.pushState(null, '', cleanPath);
       setIsAdminRoute(false);
     }
   };

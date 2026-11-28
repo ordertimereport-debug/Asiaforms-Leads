@@ -15,7 +15,7 @@ import {
   Webhook,
   AlertCircle,
 } from 'lucide-react';
-import { AppConfig, PRODUCTS, SubmissionRecord } from '../data/products';
+import { AppConfig, DEFAULT_WEBHOOK_URL, PRODUCTS, SubmissionRecord } from '../data/products';
 import { getAccessToken, googleSignIn, initAuth, logout } from '../lib/googleAuth';
 import {
   APPS_SCRIPT_CODE,
@@ -29,6 +29,7 @@ import {
   submissionToRow,
   writeHeaders,
 } from '../lib/googleSheets';
+import { generateStandaloneHtml } from '../lib/standaloneHtml';
 import { ConfirmModal } from './ConfirmModal';
 
 interface AdminSheetDashboardProps {
@@ -183,17 +184,34 @@ export const AdminSheetDashboard: React.FC<AdminSheetDashboardProps> = ({
   };
 
   const saveConfigToServer = async (partial: Partial<AppConfig>) => {
-    const res = await fetch('/api/config', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(partial),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      throw new Error(data?.error || 'Failed to save settings.');
+    const merged: AppConfig = {
+      ...config,
+      ...partial,
+    };
+    try {
+      localStorage.setItem('asiaforms_config', JSON.stringify(merged));
+    } catch {
+      // ignore storage error
     }
-    onConfigUpdated(data.config);
-    return data.config as AppConfig;
+
+    try {
+      const res = await fetch('/api/config', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(partial),
+      });
+      const contentType = res.headers.get('content-type') || '';
+      if (res.ok && contentType.includes('application/json')) {
+        const data = await res.json();
+        onConfigUpdated(data.config);
+        return data.config as AppConfig;
+      }
+    } catch {
+      // static host fallback
+    }
+
+    onConfigUpdated(merged);
+    return merged;
   };
 
   const syncRowsToGoogleSheet = useCallback(
@@ -219,19 +237,49 @@ export const AdminSheetDashboard: React.FC<AdminSheetDashboardProps> = ({
           chronological
         );
 
-        const markRes = await fetch('/api/submissions/mark-synced', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ids: chronological.map((r) => r.id),
-            syncMethod: 'google_sheets_api',
-          }),
-        });
-        const markData = await markRes.json();
-        if (markRes.ok && Array.isArray(markData.submissions)) {
-          onSubmissionsUpdated(markData.submissions);
-        } else {
-          await onRefresh();
+        const syncedIds = chronological.map((r) => r.id);
+        let updatedViaServer = false;
+        try {
+          const markRes = await fetch('/api/submissions/mark-synced', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ids: syncedIds,
+              syncMethod: 'google_sheets_api',
+            }),
+          });
+          const contentType = markRes.headers.get('content-type') || '';
+          if (markRes.ok && contentType.includes('application/json')) {
+            const markData = await markRes.json();
+            if (Array.isArray(markData.submissions)) {
+              onSubmissionsUpdated(markData.submissions);
+              updatedViaServer = true;
+            }
+          }
+        } catch {
+          // static fallback below
+        }
+
+        if (!updatedViaServer) {
+          const idSet = new Set(syncedIds);
+          const now = new Date().toISOString();
+          const next = submissions.map((item) =>
+            idSet.has(item.id)
+              ? {
+                  ...item,
+                  sheetSynced: true,
+                  syncMethod: 'google_sheets_api' as const,
+                  syncedAt: now,
+                  syncError: null,
+                }
+              : item
+          );
+          try {
+            localStorage.setItem('asiaforms_submissions', JSON.stringify(next));
+          } catch {
+            // ignore storage error
+          }
+          onSubmissionsUpdated(next);
         }
 
         setBannerMessage({
@@ -242,7 +290,7 @@ export const AdminSheetDashboard: React.FC<AdminSheetDashboardProps> = ({
         setIsSyncing(false);
       }
     },
-    [onRefresh, onSubmissionsUpdated]
+    [onSubmissionsUpdated, submissions]
   );
 
   const handleSheetsError = async (err: unknown, fallbackMessage: string) => {
@@ -406,12 +454,29 @@ export const AdminSheetDashboard: React.FC<AdminSheetDashboardProps> = ({
       confirmLabel: 'Delete Inquiry',
       destructive: true,
       action: async () => {
-        const res = await fetch(`/api/submissions/${encodeURIComponent(sub.id)}`, {
-          method: 'DELETE',
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data?.error || 'Delete failed.');
-        onSubmissionsUpdated(data.submissions);
+        let handled = false;
+        try {
+          const res = await fetch(`/api/submissions/${encodeURIComponent(sub.id)}`, {
+            method: 'DELETE',
+          });
+          const contentType = res.headers.get('content-type') || '';
+          if (res.ok && contentType.includes('application/json')) {
+            const data = await res.json();
+            onSubmissionsUpdated(data.submissions);
+            handled = true;
+          }
+        } catch {
+          // static host fallback
+        }
+        if (!handled) {
+          const next = submissions.filter((item) => item.id !== sub.id);
+          try {
+            localStorage.setItem('asiaforms_submissions', JSON.stringify(next));
+          } catch {
+            // ignore storage error
+          }
+          onSubmissionsUpdated(next);
+        }
         if (selectedSubmission?.id === sub.id) {
           setSelectedSubmission(null);
         }
@@ -429,10 +494,26 @@ export const AdminSheetDashboard: React.FC<AdminSheetDashboardProps> = ({
       confirmLabel: 'Clear All Inquiries',
       destructive: true,
       action: async () => {
-        const res = await fetch('/api/submissions/clear', { method: 'POST' });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data?.error || 'Failed to clear inquiries.');
-        onSubmissionsUpdated(data.submissions);
+        let handled = false;
+        try {
+          const res = await fetch('/api/submissions/clear', { method: 'POST' });
+          const contentType = res.headers.get('content-type') || '';
+          if (res.ok && contentType.includes('application/json')) {
+            const data = await res.json();
+            onSubmissionsUpdated(data.submissions);
+            handled = true;
+          }
+        } catch {
+          // static fallback
+        }
+        if (!handled) {
+          try {
+            localStorage.setItem('asiaforms_submissions', JSON.stringify([]));
+          } catch {
+            // ignore storage error
+          }
+          onSubmissionsUpdated([]);
+        }
         setSelectedSubmission(null);
         setBannerMessage({ type: 'success', text: 'Cleared local inquiry log.' });
       },
@@ -503,6 +584,22 @@ export const AdminSheetDashboard: React.FC<AdminSheetDashboardProps> = ({
     }
   };
 
+  const handleDownloadStandaloneHtml = () => {
+    const activeUrl = (webhookInput || config.webhookUrl || DEFAULT_WEBHOOK_URL).trim();
+    const html = generateStandaloneHtml(activeUrl);
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'index.html';
+    a.click();
+    URL.revokeObjectURL(url);
+    setBannerMessage({
+      type: 'success',
+      text: 'Downloaded standalone index.html. Upload it to Netlify Drop, GitHub Pages, or Cloudflare Pages for free.',
+    });
+  };
+
   const handleExportCsv = () => {
     const escapeCsv = (val: string) => `"${String(val).replace(/"/g, '""')}"`;
     const rows = [
@@ -518,7 +615,8 @@ export const AdminSheetDashboard: React.FC<AdminSheetDashboardProps> = ({
     URL.revokeObjectURL(url);
   };
 
-  const customerShareUrl = `${window.location.origin}/`;
+  const sharePath = window.location.pathname.replace(/\/admin\/?$/, '/') || '/';
+  const customerShareUrl = `${window.location.origin}${sharePath}`;
 
   return (
     <div className="mx-auto w-full max-w-[1200px] space-y-6 px-4 py-8 sm:px-6">
@@ -911,6 +1009,27 @@ export const AdminSheetDashboard: React.FC<AdminSheetDashboardProps> = ({
             </pre>
           </div>
         )}
+
+        {/* Free Publish / Standalone HTML Export */}
+        <div className="mt-5 flex flex-col justify-between gap-4 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center">
+          <div>
+            <h3 className="text-sm font-bold text-slate-900">
+              Free Publish (No Credit Card / No Server Needed)
+            </h3>
+            <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+              Download your WhatsApp-themed customer page as a single <code className="font-mono">index.html</code>{' '}
+              and upload it for free on Netlify Drop, GitHub Pages, or Cloudflare Pages.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleDownloadStandaloneHtml}
+            className="whitespace-nowrap shrink-0 inline-flex items-center gap-2 rounded-lg bg-[#008069] px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#075E54]"
+          >
+            <Download className="h-4 w-4" />
+            <span>Download Free index.html</span>
+          </button>
+        </div>
       </section>
 
       {/* Customer Submissions Table */}

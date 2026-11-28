@@ -78,6 +78,14 @@ export const googleSignIn = async (): Promise<{ user: User; accessToken: string 
 
     cachedAccessToken = credential.accessToken;
     return { user: result.user, accessToken: cachedAccessToken };
+  } catch (err: unknown) {
+    const code = (err as { code?: string })?.code;
+    if (code === 'auth/unauthorized-domain' && typeof window !== 'undefined') {
+      throw new Error(
+        `Add "${window.location.hostname}" to Firebase Console -> Authentication -> Settings -> Authorized domains to enable Google Sign-In on this domain.`
+      );
+    }
+    throw err;
   } finally {
     isSigningIn = false;
   }

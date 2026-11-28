@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
 import { Check, ChevronDown, MessageSquareText, Send } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { ASIAFORMS_LOGO_URL, PRODUCTS, ProductSpec, SubmissionRecord } from '../data/products';
+import {
+  ASIAFORMS_LOGO_URL,
+  DEFAULT_WEBHOOK_URL,
+  PRODUCTS,
+  ProductSpec,
+  SubmissionRecord,
+} from '../data/products';
 import { SuccessCheckmark } from './SuccessCheckmark';
 
 interface CustomerFormProps {
@@ -192,15 +198,79 @@ export const CustomerForm: React.FC<CustomerFormProps> = ({ onSubmitted }) => {
         bioBagNote: bioBagNote.trim(),
       };
 
-      const res = await fetch('/api/submissions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+      let createdSubmission: SubmissionRecord | null = null;
+      let usedStaticFallback = false;
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data?.error || 'Failed to submit. Please try again.');
+      try {
+        const res = await fetch('/api/submissions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const contentType = res.headers.get('content-type') || '';
+        if (res.status === 404 || res.status === 405 || !contentType.includes('application/json')) {
+          usedStaticFallback = true;
+        } else {
+          const data = await res.json();
+          if (!res.ok) {
+            throw new Error(data?.error || 'Failed to submit. Please try again.');
+          }
+          createdSubmission = data.submission as SubmissionRecord;
+        }
+      } catch (apiErr) {
+        if (apiErr instanceof Error && apiErr.message.includes('Failed to submit')) {
+          throw apiErr;
+        }
+        usedStaticFallback = true;
+      }
+
+      if (usedStaticFallback || !createdSubmission) {
+        let webhookUrl =
+          import.meta.env.VITE_APPS_SCRIPT_URL || DEFAULT_WEBHOOK_URL;
+        try {
+          const storedCfg = localStorage.getItem('asiaforms_config');
+          if (storedCfg) {
+            const parsed = JSON.parse(storedCfg) as { webhookUrl?: string };
+            if (parsed.webhookUrl) webhookUrl = parsed.webhookUrl;
+          }
+        } catch {
+          // ignore storage read error
+        }
+
+        const fallbackRecord: SubmissionRecord = {
+          id: `AF-${Date.now().toString(36).toUpperCase()}`,
+          submittedAt: new Date().toISOString(),
+          ...payload,
+          sheetSynced: false,
+          syncMethod: null,
+          syncedAt: null,
+          syncError: null,
+        };
+
+        if (webhookUrl && webhookUrl.startsWith('https://script.google.com/')) {
+          await fetch(webhookUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(fallbackRecord),
+          });
+          fallbackRecord.sheetSynced = true;
+          fallbackRecord.syncMethod = 'apps_script';
+          fallbackRecord.syncedAt = new Date().toISOString();
+        }
+
+        try {
+          const prevRaw = localStorage.getItem('asiaforms_submissions');
+          const prevList = prevRaw ? (JSON.parse(prevRaw) as SubmissionRecord[]) : [];
+          localStorage.setItem(
+            'asiaforms_submissions',
+            JSON.stringify([fallbackRecord, ...prevList])
+          );
+        } catch {
+          // ignore storage write error
+        }
+
+        createdSubmission = fallbackRecord;
       }
 
       setShopName('');
@@ -210,8 +280,8 @@ export const CustomerForm: React.FC<CustomerFormProps> = ({ onSubmitted }) => {
       setBioBagNote('');
       setProductStates(buildInitialProductState());
       setOpenProductId(null);
-      setSubmittedRecord(data.submission);
-      onSubmitted?.(data.submission);
+      setSubmittedRecord(createdSubmission);
+      onSubmitted?.(createdSubmission);
     } catch (err) {
       setErrorMsg(
         err instanceof Error
