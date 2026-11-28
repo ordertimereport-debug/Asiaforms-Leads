@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { User } from 'firebase/auth';
 import { Lock } from 'lucide-react';
-import { AppConfig, DEFAULT_WEBHOOK_URL, SubmissionRecord } from './data/products';
+import { AppConfig, DEFAULT_WEBHOOK_URL, SubmissionRecord } from './catalog/products';
 import { CustomerForm } from './components/CustomerForm';
 import { AdminSheetDashboard } from './components/AdminSheetDashboard';
 import { googleSignIn, initAuth, logout } from './lib/googleAuth';

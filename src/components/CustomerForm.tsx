@@ -7,7 +7,7 @@ import {
   PRODUCTS,
   ProductSpec,
   SubmissionRecord,
-} from '../data/products';
+} from '../catalog/products';
 import { SuccessCheckmark } from './SuccessCheckmark';
 
 interface CustomerFormProps {

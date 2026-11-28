@@ -1,4 +1,4 @@
-import { ASIAFORMS_LOGO_URL, PRODUCTS } from '../data/products';
+import { ASIAFORMS_LOGO_URL, PRODUCTS } from '../catalog/products';
 
 export function generateStandaloneHtml(webhookUrl: string): string {
   const safeWebhook = JSON.stringify(webhookUrl.trim());

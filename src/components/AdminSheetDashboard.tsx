@@ -15,7 +15,7 @@ import {
   Webhook,
   AlertCircle,
 } from 'lucide-react';
-import { AppConfig, DEFAULT_WEBHOOK_URL, PRODUCTS, SubmissionRecord } from '../data/products';
+import { AppConfig, DEFAULT_WEBHOOK_URL, PRODUCTS, SubmissionRecord } from '../catalog/products';
 import { getAccessToken, googleSignIn, initAuth, logout } from '../lib/googleAuth';
 import {
   APPS_SCRIPT_CODE,

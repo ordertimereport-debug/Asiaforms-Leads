@@ -1,4 +1,4 @@
-import { PRODUCTS, SubmissionRecord } from '../data/products';
+import { PRODUCTS, SubmissionRecord } from '../catalog/products';
 
 export const SHEET_HEADERS: string[] = [
   'Submission ID',
