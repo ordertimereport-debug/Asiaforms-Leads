@@ -8,7 +8,7 @@ export const SHEET_HEADERS: string[] = [
   'City',
   'Contact Number',
   ...PRODUCTS.map((p) => p.name),
-  'Bio Bag Note',
+  'Bio Bag Printing Details & Quantity',
 ];
 
 export function formatDisplayDate(iso: string): string {
@@ -273,10 +273,10 @@ const PRODUCT_COLUMNS = [
   "35mm x 22mm - 3ups - 5000 Stickers/roll",
   "35mm x 25mm - 3ups - 5000 Stickers/roll",
   "50mm x 76mm - 2ups - 220gsm Artboard Tag",
+  "110mm Barcode Ribbons",
   "56cm x 70cm - News Print Paper",
   "Butter Sheet (29 x 19.25)",
   "Round Sheet",
-  "110m x 300mtr Barcode Ribbon",
   "Bio Bag Plain"
 ];
 
@@ -290,7 +290,7 @@ function doPost(e) {
       "District",
       "City",
       "Contact Number"
-    ].concat(PRODUCT_COLUMNS).concat(["Bio Bag Note"]);
+    ].concat(PRODUCT_COLUMNS).concat(["Bio Bag Printing Details & Quantity"]);
 
     if (sheet.getLastRow() === 0) {
       sheet.appendRow(headers);

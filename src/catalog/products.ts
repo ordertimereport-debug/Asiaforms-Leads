@@ -1,5 +1,13 @@
+export interface OptionGroupSpec {
+  id: string;
+  label: string;
+  options: string[];
+  qtyPlaceholder: string;
+}
+
 export interface ProductSpec {
   id: number;
+  section: string;
   name: string;
   title: string;
   options: string[];
@@ -9,7 +17,16 @@ export interface ProductSpec {
     label: string;
     placeholder: string;
   }>;
+  optionGroups?: OptionGroupSpec[];
 }
+
+export const PRODUCT_SECTIONS = [
+  'Billing Roll Products',
+  'Stickers and Tags',
+  'Barcode Ribbons',
+  'News Print Papers & Butter Sheets',
+  'Bio Bag',
+] as const;
 
 export const ASIAFORMS_LOGO_URL =
   'https://asiaforms.com/cdn/shop/files/Logo.PC._PNG_300x.png?v=1793686850';
@@ -20,6 +37,7 @@ export const DEFAULT_WEBHOOK_URL =
 export const PRODUCTS: ProductSpec[] = [
   {
     id: 1,
+    section: 'Billing Roll Products',
     name: '2 inch - 57mm x 13mtr',
     title: '1) 2 inch - 57mm x 13mtr',
     options: ['Plain 48 GSM', 'Tint Roll (5 colors)'],
@@ -27,6 +45,7 @@ export const PRODUCTS: ProductSpec[] = [
   },
   {
     id: 2,
+    section: 'Billing Roll Products',
     name: '3 inch - 79mm x 40mtr',
     title: '2) 3 inch - 79mm x 40mtr',
     options: ['Plain 48 GSM', 'Tint Roll (5 colors)', 'Border Roll (5 colors)'],
@@ -34,13 +53,15 @@ export const PRODUCTS: ProductSpec[] = [
   },
   {
     id: 3,
+    section: 'Billing Roll Products',
     name: '4 inch - 110mm x 90mtr',
     title: '3) 4 inch - 110mm x 90mtr',
-    options: ['Plain 48 GSM', 'Tint Roll (5 colors)', 'Border Roll (5 colors)'],
+    options: ['Plain 55 GSM', 'Tint Roll (5 colors)', 'Border Roll (5 colors)'],
     qtyPlaceholder: 'Enter Your Quantity',
   },
   {
     id: 4,
+    section: 'Billing Roll Products',
     name: '3 inch - 79mm x 40mtr Printing',
     title: '4) 3 inch - 79mm x 40mtr Printing',
     options: ['Single Color', 'Double Color', 'Multi Color'],
@@ -48,13 +69,15 @@ export const PRODUCTS: ProductSpec[] = [
   },
   {
     id: 5,
+    section: 'Billing Roll Products',
     name: '4 inch - 110mm x 90mtr Printing',
     title: '5) 4 inch - 110mm x 90mtr Printing',
-    options: ['Plain', 'Single Color', 'Double Color', 'Multi Color'],
+    options: ['Single Color', 'Double Color', 'Multi Color'],
     qtyPlaceholder: 'Enter Your Quantity',
   },
   {
     id: 6,
+    section: 'Stickers and Tags',
     name: '50mm x 25mm - 2ups - 2500 Stickers/roll',
     title: '6) 50mm x 25mm - 2ups - 2500 Stickers/roll',
     options: ['Plain', 'Single Color', 'Double Color', 'Multi Color'],
@@ -62,6 +85,7 @@ export const PRODUCTS: ProductSpec[] = [
   },
   {
     id: 7,
+    section: 'Stickers and Tags',
     name: '35mm x 22mm - 3ups - 5000 Stickers/roll',
     title: '7) 35mm x 22mm - 3ups - 5000 Stickers/roll',
     options: ['Plain', 'Single Color', 'Double Color', 'Multi Color'],
@@ -69,6 +93,7 @@ export const PRODUCTS: ProductSpec[] = [
   },
   {
     id: 8,
+    section: 'Stickers and Tags',
     name: '35mm x 25mm - 3ups - 5000 Stickers/roll',
     title: '8) 35mm x 25mm - 3ups - 5000 Stickers/roll',
     options: ['Plain', 'Single Color', 'Double Color', 'Multi Color'],
@@ -76,6 +101,7 @@ export const PRODUCTS: ProductSpec[] = [
   },
   {
     id: 9,
+    section: 'Stickers and Tags',
     name: '50mm x 76mm - 2ups - 220gsm Artboard Tag',
     title: '9) 50mm x 76mm - 2ups - 220gsm Artboard Tag',
     options: ['Plain', 'Single Color', 'Double Color', 'Multi Color'],
@@ -83,15 +109,38 @@ export const PRODUCTS: ProductSpec[] = [
   },
   {
     id: 10,
+    section: 'Barcode Ribbons',
+    name: '110mm Barcode Ribbons',
+    title: '10) 110mm Barcode Ribbons',
+    options: [],
+    optionGroups: [
+      {
+        id: '300mtr',
+        label: '300mtr',
+        options: ['300mtr Premium Wax', '300mtr Premium Wax Resin'],
+        qtyPlaceholder: 'Enter 300mtr Qty',
+      },
+      {
+        id: '74mtr',
+        label: '74mtr',
+        options: ['74mtr Premium Wax', '74mtr Premium Wax Resin'],
+        qtyPlaceholder: 'Enter 74mtr Qty',
+      },
+    ],
+  },
+  {
+    id: 11,
+    section: 'News Print Papers & Butter Sheets',
     name: '56cm x 70cm - News Print Paper',
-    title: '10) 56cm x 70cm - News Print Paper',
+    title: '11) 56cm x 70cm - News Print Paper',
     options: [],
     qtyPlaceholder: 'Enter Your Bundle',
   },
   {
-    id: 11,
+    id: 12,
+    section: 'News Print Papers & Butter Sheets',
     name: 'Butter Sheet (29 x 19.25)',
-    title: '11) Butter Sheet (29 x 19.25)',
+    title: '12) Butter Sheet (29 x 19.25)',
     options: [],
     pairedOptions: [
       { option: '6.1 gsm', label: '6.1 gsm', placeholder: '/Reem' },
@@ -99,9 +148,10 @@ export const PRODUCTS: ProductSpec[] = [
     ],
   },
   {
-    id: 12,
+    id: 13,
+    section: 'News Print Papers & Butter Sheets',
     name: 'Round Sheet',
-    title: '12) Round Sheet',
+    title: '13) Round Sheet',
     options: [
       '6 inch (News Print Paper)',
       '8 inch (News Print Paper)',
@@ -111,14 +161,8 @@ export const PRODUCTS: ProductSpec[] = [
     qtyPlaceholder: 'Enter Your Quantity',
   },
   {
-    id: 13,
-    name: '110m x 300mtr Barcode Ribbon',
-    title: '13) 110m x 300mtr Barcode Ribbon',
-    options: ['Basic Wax', 'Premium Wax', 'Premium Wax Resin'],
-    qtyPlaceholder: 'Enter Your Quantity',
-  },
-  {
     id: 14,
+    section: 'Bio Bag',
     name: 'Bio Bag Plain',
     title: '14) Bio Bag Plain',
     options: ['10 x 14', '13 x 16', '16 x 20', 'Color'],

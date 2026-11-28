@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { Check, ChevronDown, MessageSquareText, Send } from 'lucide-react';
+import { Check, ChevronDown, Send } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ASIAFORMS_LOGO_URL,
   DEFAULT_WEBHOOK_URL,
   PRODUCTS,
+  PRODUCT_SECTIONS,
   ProductSpec,
   SubmissionRecord,
 } from '../catalog/products';
@@ -18,6 +19,7 @@ interface ProductInputState {
   selectedOptions: Record<string, boolean>;
   qty: string;
   pairedQtys: Record<string, string>;
+  groupQtys: Record<string, string>;
 }
 
 function buildInitialProductState(): Record<number, ProductInputState> {
@@ -27,6 +29,7 @@ function buildInitialProductState(): Record<number, ProductInputState> {
       selectedOptions: {},
       qty: '',
       pairedQtys: {},
+      groupQtys: {},
     };
   }
   return initial;
@@ -35,9 +38,16 @@ function buildInitialProductState(): Record<number, ProductInputState> {
 function summarizeProductSelection(
   product: ProductSpec,
   st: ProductInputState
-): { hasValue: boolean; summary: string } {
+): { hasValue: boolean; summary: string; payloadValue: string } {
   const chosenOptions: string[] = [];
-  if (product.pairedOptions) {
+
+  if (product.optionGroups) {
+    for (const grp of product.optionGroups) {
+      for (const opt of grp.options) {
+        if (st.selectedOptions[opt]) chosenOptions.push(opt);
+      }
+    }
+  } else if (product.pairedOptions) {
     for (const po of product.pairedOptions) {
       if (st.selectedOptions[po.option]) chosenOptions.push(po.option);
     }
@@ -48,7 +58,12 @@ function summarizeProductSelection(
   }
 
   const qtys: string[] = [];
-  if (product.pairedOptions) {
+  if (product.optionGroups) {
+    for (const grp of product.optionGroups) {
+      const val = (st.groupQtys[grp.id] || '').trim();
+      if (val) qtys.push(`${grp.label}: ${val}`);
+    }
+  } else if (product.pairedOptions) {
     for (const po of product.pairedOptions) {
       const val = (st.pairedQtys[po.label] || '').trim();
       if (val) qtys.push(`${po.label}: ${val}`);
@@ -62,9 +77,20 @@ function summarizeProductSelection(
   const parts: string[] = [];
   if (chosenOptions.length) parts.push(chosenOptions.join(', '));
   if (qtys.length) parts.push(`Qty: ${qtys.join(', ')}`);
+
+  const payloadValue = hasValue
+    ? [
+        chosenOptions.length ? `Type: ${chosenOptions.join(', ')}` : '',
+        qtys.length ? `Qty: ${qtys.join(', ')}` : '',
+      ]
+        .filter(Boolean)
+        .join(' | ')
+    : '';
+
   return {
     hasValue,
     summary: parts.join(' · '),
+    payloadValue,
   };
 }
 
@@ -79,6 +105,7 @@ export const CustomerForm: React.FC<CustomerFormProps> = ({ onSubmitted }) => {
   const [productStates, setProductStates] = useState<Record<number, ProductInputState>>(
     buildInitialProductState
   );
+  // 1..14 for products, 15 for Bio Bag Printing Details & Quantity
   const [openProductId, setOpenProductId] = useState<number | null>(null);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -124,55 +151,27 @@ export const CustomerForm: React.FC<CustomerFormProps> = ({ onSubmitted }) => {
     }));
   };
 
-  const selectedProductCount = PRODUCTS.filter(
-    (p) => summarizeProductSelection(p, productStates[p.id]).hasValue
-  ).length;
+  const updateGroupQty = (productId: number, groupId: string, value: string) => {
+    setProductStates((prev) => ({
+      ...prev,
+      [productId]: {
+        ...prev[productId],
+        groupQtys: {
+          ...prev[productId].groupQtys,
+          [groupId]: value,
+        },
+      },
+    }));
+  };
+
+  const selectedProductCount =
+    PRODUCTS.filter((p) => summarizeProductSelection(p, productStates[p.id]).hasValue).length +
+    (bioBagNote.trim() ? 1 : 0);
 
   const collectProductsPayload = (): Record<string, string> => {
     const out: Record<string, string> = {};
     for (const p of PRODUCTS) {
-      const st = productStates[p.id];
-      const chosenOptions: string[] = [];
-
-      if (p.pairedOptions) {
-        for (const po of p.pairedOptions) {
-          if (st.selectedOptions[po.option]) {
-            chosenOptions.push(po.option);
-          }
-        }
-      } else {
-        for (const opt of p.options) {
-          if (st.selectedOptions[opt]) {
-            chosenOptions.push(opt);
-          }
-        }
-      }
-
-      const qtys: string[] = [];
-      if (p.pairedOptions) {
-        for (const po of p.pairedOptions) {
-          const val = (st.pairedQtys[po.label] || '').trim();
-          if (val) {
-            qtys.push(`${po.label}: ${val}`);
-          }
-        }
-      } else {
-        const val = st.qty.trim();
-        if (val) {
-          qtys.push(val);
-        }
-      }
-
-      if (chosenOptions.length || qtys.length) {
-        out[p.name] = [
-          chosenOptions.length ? `Type: ${chosenOptions.join(', ')}` : '',
-          qtys.length ? `Qty: ${qtys.join(', ')}` : '',
-        ]
-          .filter(Boolean)
-          .join(' | ');
-      } else {
-        out[p.name] = '';
-      }
+      out[p.name] = summarizeProductSelection(p, productStates[p.id]).payloadValue;
     }
     return out;
   };
@@ -225,8 +224,7 @@ export const CustomerForm: React.FC<CustomerFormProps> = ({ onSubmitted }) => {
       }
 
       if (usedStaticFallback || !createdSubmission) {
-        let webhookUrl =
-          import.meta.env.VITE_APPS_SCRIPT_URL || DEFAULT_WEBHOOK_URL;
+        let webhookUrl = import.meta.env.VITE_APPS_SCRIPT_URL || DEFAULT_WEBHOOK_URL;
         try {
           const storedCfg = localStorage.getItem('asiaforms_config');
           if (storedCfg) {
@@ -293,6 +291,223 @@ export const CustomerForm: React.FC<CustomerFormProps> = ({ onSubmitted }) => {
     }
   };
 
+  const renderProductRow = (product: ProductSpec) => {
+    const st = productStates[product.id];
+    const isOpen = openProductId === product.id;
+    const { hasValue, summary } = summarizeProductSelection(product, st);
+
+    return (
+      <div
+        key={product.id}
+        className={`transition-colors ${
+          isOpen ? 'bg-[#F0FDF4]/60' : hasValue ? 'bg-[#E7FCEB]/55' : 'bg-white'
+        }`}
+      >
+        {/* Product Title Trigger Row */}
+        <button
+          type="button"
+          onClick={() => setOpenProductId(isOpen ? null : product.id)}
+          aria-expanded={isOpen}
+          className="flex min-h-[50px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#008069] sm:px-5"
+        >
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              {hasValue && (
+                <Check className="h-4 w-4 shrink-0 text-[#008069]" aria-hidden="true" />
+              )}
+              <span className="text-[14px] font-semibold text-slate-900 sm:text-[15px]">
+                {product.title}
+              </span>
+            </div>
+            {!isOpen && hasValue && (
+              <div className="tabular-nums mt-0.5 truncate pl-6 text-xs font-medium text-[#008069]">
+                {summary}
+              </div>
+            )}
+          </div>
+
+          <ChevronDown
+            className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
+              isOpen ? 'rotate-180 text-[#008069]' : ''
+            }`}
+            aria-hidden="true"
+          />
+        </button>
+
+        {/* Expanded Options + QTY Drawer */}
+        {isOpen && (
+          <div className="border-t border-slate-200/80 bg-white px-4 py-3.5 sm:px-5">
+            {product.optionGroups ? (
+              <div className="space-y-4">
+                {product.optionGroups.map((grp) => (
+                  <div
+                    key={grp.id}
+                    className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/60 p-3"
+                  >
+                    <div className="flex flex-wrap gap-2">
+                      {grp.options.map((option) => {
+                        const checked = Boolean(st.selectedOptions[option]);
+                        return (
+                          <label
+                            key={option}
+                            className={`inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors sm:text-sm ${
+                              checked
+                                ? 'border-[#008069] bg-[#E7FCEB] font-semibold text-[#075E54]'
+                                : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleOption(product.id, option)}
+                              className="h-4 w-4 accent-[#008069]"
+                            />
+                            <span>{option}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+
+                    <input
+                      type="text"
+                      value={st.groupQtys[grp.id] || ''}
+                      onChange={(e) => updateGroupQty(product.id, grp.id, e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          setOpenProductId(null);
+                        }
+                      }}
+                      placeholder={grp.qtyPlaceholder}
+                      className="tabular-nums min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#008069] focus:outline-none focus:ring-2 focus:ring-[#008069]/20"
+                    />
+                  </div>
+                ))}
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setOpenProductId(null)}
+                    className="whitespace-nowrap shrink-0 min-h-[44px] rounded-xl bg-[#008069] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#075E54]"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            ) : product.pairedOptions ? (
+              <div className="space-y-3">
+                {product.pairedOptions.map((po) => {
+                  const checked = Boolean(st.selectedOptions[po.option]);
+                  return (
+                    <div
+                      key={po.option}
+                      className="flex flex-col gap-2 sm:flex-row sm:items-center"
+                    >
+                      <label
+                        className={`inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2 text-sm transition-colors sm:min-w-[140px] ${
+                          checked
+                            ? 'border-[#008069] bg-[#E7FCEB] font-semibold text-[#075E54]'
+                            : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleOption(product.id, po.option)}
+                          className="h-4 w-4 accent-[#008069]"
+                        />
+                        <span>{po.option}</span>
+                      </label>
+
+                      <div className="flex-1">
+                        <input
+                          type="text"
+                          value={st.pairedQtys[po.label] || ''}
+                          onChange={(e) => updatePairedQty(product.id, po.label, e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              setOpenProductId(null);
+                            }
+                          }}
+                          placeholder={`QTY (${po.placeholder})`}
+                          className="tabular-nums min-h-[44px] w-full rounded-xl border border-slate-300 bg-[#F8FAFC] px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#008069] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#008069]/20"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => setOpenProductId(null)}
+                    className="whitespace-nowrap shrink-0 min-h-[44px] rounded-xl bg-[#008069] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#075E54]"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {product.options.length > 0 && (
+                  <div className="flex flex-wrap gap-2">
+                    {product.options.map((option) => {
+                      const checked = Boolean(st.selectedOptions[option]);
+                      return (
+                        <label
+                          key={option}
+                          className={`inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors sm:text-sm ${
+                            checked
+                              ? 'border-[#008069] bg-[#E7FCEB] font-semibold text-[#075E54]'
+                              : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleOption(product.id, option)}
+                            className="h-4 w-4 accent-[#008069]"
+                          />
+                          <span>{option}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <input
+                    type="text"
+                    value={st.qty}
+                    onChange={(e) => updateQty(product.id, e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        setOpenProductId(null);
+                      }
+                    }}
+                    placeholder={product.qtyPlaceholder || 'Enter Your Quantity'}
+                    className="tabular-nums min-h-[44px] flex-1 rounded-xl border border-slate-300 bg-[#F8FAFC] px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#008069] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#008069]/20"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setOpenProductId(null)}
+                    className="whitespace-nowrap shrink-0 min-h-[44px] rounded-xl bg-[#008069] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#075E54]"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const isBioBag15Open = openProductId === 15;
+  const hasBioBagNote = bioBagNote.trim().length > 0;
+
   return (
     <div className="min-h-screen bg-[#EFEAE2] px-3 py-5 sm:px-4 sm:py-8">
       <div className="mx-auto w-full max-w-[600px]">
@@ -324,7 +539,7 @@ export const CustomerForm: React.FC<CustomerFormProps> = ({ onSubmitted }) => {
                 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl"
                 style={{ textWrap: 'balance' }}
               >
-                Fill and get your offer price
+                Fill பண்ணுங்க... Offer Price தெரிஞ்சுக்கோங்க...
               </h1>
             </div>
           </div>
@@ -408,7 +623,7 @@ export const CustomerForm: React.FC<CustomerFormProps> = ({ onSubmitted }) => {
             </div>
           </div>
 
-          {/* Step 2: Compact Accordion Product List (Title only until clicked) */}
+          {/* Step 2: Sectioned Accordion Product List */}
           <div className="overflow-hidden rounded-2xl border border-[#D1D7DB] bg-white shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3.5 sm:px-5">
               <div>
@@ -422,199 +637,99 @@ export const CustomerForm: React.FC<CustomerFormProps> = ({ onSubmitted }) => {
               )}
             </div>
 
-            <div className="divide-y divide-slate-200">
-              {PRODUCTS.map((product) => {
-                const st = productStates[product.id];
-                const isOpen = openProductId === product.id;
-                const { hasValue, summary } = summarizeProductSelection(product, st);
+            <div>
+              {PRODUCT_SECTIONS.map((sectionName) => {
+                const sectionProducts = PRODUCTS.filter((p) => p.section === sectionName);
+                const isBioBagSection = sectionName === 'Bio Bag';
 
                 return (
-                  <div
-                    key={product.id}
-                    className={`transition-colors ${
-                      isOpen
-                        ? 'bg-[#F0FDF4]/60'
-                        : hasValue
-                        ? 'bg-[#E7FCEB]/55'
-                        : 'bg-white'
-                    }`}
-                  >
-                    {/* Product Title Trigger Row */}
-                    <button
-                      type="button"
-                      onClick={() => setOpenProductId(isOpen ? null : product.id)}
-                      aria-expanded={isOpen}
-                      className="flex min-h-[50px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#008069] sm:px-5"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          {hasValue && (
-                            <Check
-                              className="h-4 w-4 shrink-0 text-[#008069]"
+                  <div key={sectionName} className="border-b border-slate-200 last:border-b-0">
+                    <div className="border-b border-slate-200 bg-[#F4F6F5] px-4 py-2.5 sm:px-5">
+                      <h3 className="text-xs font-bold uppercase tracking-wide text-[#075E54]">
+                        {sectionName}
+                      </h3>
+                    </div>
+
+                    <div className="divide-y divide-slate-200">
+                      {sectionProducts.map((product) => renderProductRow(product))}
+
+                      {/* Item 15 inside Bio Bag Section */}
+                      {isBioBagSection && (
+                        <div
+                          className={`transition-colors ${
+                            isBioBag15Open
+                              ? 'bg-[#F0FDF4]/60'
+                              : hasBioBagNote
+                              ? 'bg-[#E7FCEB]/55'
+                              : 'bg-white'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => setOpenProductId(isBioBag15Open ? null : 15)}
+                            aria-expanded={isBioBag15Open}
+                            className="flex min-h-[50px] w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-slate-50/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#008069] sm:px-5"
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                {hasBioBagNote && (
+                                  <Check
+                                    className="h-4 w-4 shrink-0 text-[#008069]"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                                <span className="text-[14px] font-semibold text-slate-900 sm:text-[15px]">
+                                  15) Bio Bag Printing Details &amp; Quantity
+                                </span>
+                              </div>
+                              {!isBioBag15Open && hasBioBagNote && (
+                                <div className="mt-0.5 truncate pl-6 text-xs font-medium text-[#008069]">
+                                  {bioBagNote.trim()}
+                                </div>
+                              )}
+                            </div>
+
+                            <ChevronDown
+                              className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
+                                isBioBag15Open ? 'rotate-180 text-[#008069]' : ''
+                              }`}
                               aria-hidden="true"
                             />
-                          )}
-                          <span className="text-[14px] font-semibold text-slate-900 sm:text-[15px]">
-                            {product.title}
-                          </span>
-                        </div>
-                        {!isOpen && hasValue && (
-                          <div className="tabular-nums mt-0.5 truncate pl-6 text-xs font-medium text-[#008069]">
-                            {summary}
-                          </div>
-                        )}
-                      </div>
+                          </button>
 
-                      <ChevronDown
-                        className={`h-4 w-4 shrink-0 text-slate-500 transition-transform duration-200 ${
-                          isOpen ? 'rotate-180 text-[#008069]' : ''
-                        }`}
-                        aria-hidden="true"
-                      />
-                    </button>
-
-                    {/* Expanded Options + QTY Drawer */}
-                    {isOpen && (
-                      <div className="border-t border-slate-200/80 bg-white px-4 py-3.5 sm:px-5">
-                        {product.pairedOptions ? (
-                          <div className="space-y-3">
-                            {product.pairedOptions.map((po) => {
-                              const checked = Boolean(st.selectedOptions[po.option]);
-                              return (
-                                <div
-                                  key={po.option}
-                                  className="flex flex-col gap-2 sm:flex-row sm:items-center"
-                                >
-                                  <label
-                                    className={`inline-flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-xl border px-3.5 py-2 text-sm transition-colors sm:min-w-[140px] ${
-                                      checked
-                                        ? 'border-[#008069] bg-[#E7FCEB] font-semibold text-[#075E54]'
-                                        : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
-                                    }`}
-                                  >
-                                    <input
-                                      type="checkbox"
-                                      checked={checked}
-                                      onChange={() => toggleOption(product.id, po.option)}
-                                      className="h-4 w-4 accent-[#008069]"
-                                    />
-                                    <span>{po.option}</span>
-                                  </label>
-
-                                  <div className="flex-1">
-                                    <input
-                                      type="text"
-                                      value={st.pairedQtys[po.label] || ''}
-                                      onChange={(e) =>
-                                        updatePairedQty(product.id, po.label, e.target.value)
-                                      }
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter') {
-                                          e.preventDefault();
-                                          setOpenProductId(null);
-                                        }
-                                      }}
-                                      placeholder={`QTY (${po.placeholder})`}
-                                      className="tabular-nums min-h-[44px] w-full rounded-xl border border-slate-300 bg-[#F8FAFC] px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#008069] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#008069]/20"
-                                    />
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                          <div className="space-y-3">
-                            {product.options.length > 0 && (
-                              <div className="flex flex-wrap gap-2">
-                                {product.options.map((option) => {
-                                  const checked = Boolean(st.selectedOptions[option]);
-                                  return (
-                                    <label
-                                      key={option}
-                                      className={`inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-medium transition-colors sm:text-sm ${
-                                        checked
-                                          ? 'border-[#008069] bg-[#E7FCEB] font-semibold text-[#075E54]'
-                                          : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
-                                      }`}
-                                    >
-                                      <input
-                                        type="checkbox"
-                                        checked={checked}
-                                        onChange={() => toggleOption(product.id, option)}
-                                        className="h-4 w-4 accent-[#008069]"
-                                      />
-                                      <span>{option}</span>
-                                    </label>
-                                  );
-                                })}
-                              </div>
-                            )}
-
-                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                              <input
-                                type="text"
-                                value={st.qty}
-                                onChange={(e) => updateQty(product.id, e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter') {
-                                    e.preventDefault();
-                                    setOpenProductId(null);
-                                  }
-                                }}
-                                placeholder={product.qtyPlaceholder || 'Enter Your Quantity'}
-                                className="tabular-nums min-h-[44px] flex-1 rounded-xl border border-slate-300 bg-[#F8FAFC] px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#008069] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#008069]/20"
+                          {isBioBag15Open && (
+                            <div className="border-t border-slate-200/80 bg-white px-4 py-3.5 sm:px-5">
+                              <p className="mb-2 text-xs leading-relaxed text-slate-600">
+                                *If you need printed color bio bags, please share your quality
+                                requirements and other details.
+                              </p>
+                              <textarea
+                                id="bioBagNote"
+                                name="bioBagNote"
+                                rows={3}
+                                value={bioBagNote}
+                                onChange={(e) => setBioBagNote(e.target.value)}
+                                placeholder="Enter printing details & quantity..."
+                                className="w-full rounded-xl border border-slate-300 bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#008069] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#008069]/20"
                               />
-                              <button
-                                type="button"
-                                onClick={() => setOpenProductId(null)}
-                                className="whitespace-nowrap shrink-0 min-h-[44px] rounded-xl bg-[#008069] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#075E54]"
-                              >
-                                Done
-                              </button>
+                              <div className="mt-2.5 flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => setOpenProductId(null)}
+                                  className="whitespace-nowrap shrink-0 min-h-[44px] rounded-xl bg-[#008069] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#075E54]"
+                                >
+                                  Done
+                                </button>
+                              </div>
                             </div>
-                          </div>
-                        )}
-
-                        {product.pairedOptions && (
-                          <div className="mt-3 flex justify-end">
-                            <button
-                              type="button"
-                              onClick={() => setOpenProductId(null)}
-                              className="whitespace-nowrap shrink-0 min-h-[44px] rounded-xl bg-[#008069] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#075E54]"
-                            >
-                              Done
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    )}
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </div>
                 );
               })}
             </div>
-          </div>
-
-          {/* Step 3: Optional Bio Bag Note */}
-          <div className="rounded-2xl border border-[#D1D7DB] bg-white p-4 shadow-sm sm:p-5">
-            <label
-              htmlFor="bioBagNote"
-              className="mb-2 flex items-start gap-2 text-xs font-semibold leading-relaxed text-slate-700 sm:text-sm"
-            >
-              <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-[#008069]" />
-              <span>
-                *If you need printed color bio bags, please share your quality requirements and
-                other details.
-              </span>
-            </label>
-            <textarea
-              id="bioBagNote"
-              name="bioBagNote"
-              rows={2}
-              value={bioBagNote}
-              onChange={(e) => setBioBagNote(e.target.value)}
-              placeholder="Type your note here..."
-              className="w-full rounded-xl border border-slate-300 bg-[#F8FAFC] px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#008069] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#008069]/20"
-            />
           </div>
 
           {errorMsg && (

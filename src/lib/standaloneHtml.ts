@@ -1,42 +1,45 @@
-import { ASIAFORMS_LOGO_URL, PRODUCTS } from '../catalog/products';
+import { ASIAFORMS_LOGO_URL, PRODUCTS, PRODUCT_SECTIONS } from '../catalog/products';
 
 export function generateStandaloneHtml(webhookUrl: string): string {
   const safeWebhook = JSON.stringify(webhookUrl.trim());
   const productsJson = JSON.stringify(PRODUCTS);
+  const sectionsJson = JSON.stringify(PRODUCT_SECTIONS);
 
   return `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Asiaforms - Fill and get your offer price</title>
+<title>Asiaforms - Get Your Offer Price</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Noto+Sans+Tamil:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
 <style>
   *,*::before,*::after{box-sizing:border-box}
-  body{margin:0;padding:18px 12px 36px;background:#EFEAE2;font-family:"DM Sans",system-ui,-apple-system,sans-serif;color:#0f172a;-webkit-font-smoothing:antialiased}
+  body{margin:0;padding:18px 12px 36px;background:#EFEAE2;font-family:"DM Sans","Noto Sans Tamil",system-ui,-apple-system,sans-serif;color:#0f172a;-webkit-font-smoothing:antialiased}
   .wrap{max-width:600px;margin:0 auto}
   .stack{display:flex;flex-direction:column;gap:14px}
   .card{background:#fff;border:1px solid #D1D7DB;border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(15,23,42,.04)}
   .topbar{height:8px;background:#075E54;width:100%}
   .brand{padding:26px 24px;text-align:center}
   .brand img{height:96px;width:auto;max-width:300px;object-fit:contain;display:block;margin:0 auto 16px}
-  .brand h1{margin:0;font-family:"Plus Jakarta Sans",system-ui,sans-serif;font-size:24px;font-weight:700;letter-spacing:-.02em;color:#0f172a}
+  .brand h1{margin:0;font-family:"Plus Jakarta Sans","Noto Sans Tamil",system-ui,sans-serif;font-size:22px;font-weight:700;letter-spacing:-.02em;color:#0f172a}
   .section{padding:18px 20px}
   .sec-title{margin:0 0 14px;font-family:"Plus Jakarta Sans",system-ui,sans-serif;font-size:14px;font-weight:700;color:#075E54}
   .grid{display:grid;grid-template-columns:1fr;gap:12px}
-  @media(min-width:640px){.grid{grid-template-columns:1fr 1fr}.brand img{height:112px}}
+  @media(min-width:640px){.grid{grid-template-columns:1fr 1fr}.brand img{height:112px}.brand h1{font-size:24px}}
   .field label{display:block;font-size:12px;font-weight:600;color:#334155;margin-bottom:4px}
   .req{color:#dc2626}
   input[type=text],input[type=tel],textarea{width:100%;min-height:44px;padding:10px 14px;border:1px solid #cbd5e1;border-radius:12px;background:#F8FAFC;font-size:14px;font-family:inherit;color:#0f172a;outline:none;transition:border-color .15s,background-color .15s,box-shadow .15s}
   input[type=text]:focus,input[type=tel]:focus,textarea:focus{border-color:#008069;background:#fff;box-shadow:0 0 0 3px rgba(0,128,105,.15)}
-  textarea{min-height:72px;resize:vertical}
+  textarea{min-height:80px;resize:vertical}
   .prod-head{display:flex;align-items:center;justify-content:space-between;padding:14px 20px;border-bottom:1px solid #e2e8f0}
   .prod-head p{margin:2px 0 0;font-size:12px;color:#64748b}
   .sel-count{font-size:12px;font-weight:600;color:#008069;font-variant-numeric:tabular-nums}
+  .sec-banner{background:#F4F6F5;padding:10px 20px;border-bottom:1px solid #e2e8f0;border-top:1px solid #e2e8f0}
+  .sec-banner:first-child{border-top:none}
+  .sec-banner h3{margin:0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:#075E54}
   .prod-row{border-bottom:1px solid #e2e8f0;transition:background-color .15s}
-  .prod-row:last-child{border-bottom:none}
   .prod-row.filled{background:rgba(231,252,235,.55)}
   .prod-row.open{background:rgba(240,253,244,.65)}
   .prod-btn{width:100%;min-height:50px;padding:12px 20px;border:none;background:transparent;display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;cursor:pointer;font-family:inherit}
@@ -52,6 +55,7 @@ export function generateStandaloneHtml(webhookUrl: string): string {
   .chip{display:inline-flex;align-items:center;gap:8px;min-height:42px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;font-size:13px;font-weight:500;color:#334155;cursor:pointer;user-select:none}
   .chip input{accent-color:#008069;width:16px;height:16px}
   .chip.active{border-color:#008069;background:#E7FCEB;color:#075E54;font-weight:600}
+  .group-box{border:1px solid #e2e8f0;background:rgba(248,250,252,.7);border-radius:12px;padding:12px;margin-bottom:12px}
   .qty-row{display:flex;flex-direction:column;gap:8px}
   @media(min-width:640px){.qty-row{flex-direction:row;align-items:center}}
   .qty-row input{flex:1}
@@ -97,7 +101,7 @@ export function generateStandaloneHtml(webhookUrl: string): string {
       <div class="topbar"></div>
       <div class="brand">
         <img src="${ASIAFORMS_LOGO_URL}" alt="Asiaforms logo" referrerpolicy="no-referrer" />
-        <h1>Fill and get your offer price</h1>
+        <h1>Fill பண்ணுங்க... Offer Price தெரிஞ்சுக்கோங்க...</h1>
       </div>
     </div>
 
@@ -134,13 +138,6 @@ export function generateStandaloneHtml(webhookUrl: string): string {
       <div id="productList"></div>
     </div>
 
-    <div class="card section">
-      <label for="bioBagNote" style="display:block;font-size:13px;font-weight:600;color:#334155;margin-bottom:8px;line-height:1.5">
-        *If you need printed color bio bags, please share your quality requirements and other details.
-      </label>
-      <textarea id="bioBagNote" name="bioBagNote" placeholder="Type your note here..."></textarea>
-    </div>
-
     <div class="err" id="errBox"></div>
 
     <button type="submit" id="submitBtn" class="submit-btn">Get an Offer Price</button>
@@ -167,6 +164,7 @@ export function generateStandaloneHtml(webhookUrl: string): string {
 <script>
   const SHEET_URL = ${safeWebhook};
   const PRODUCTS = ${productsJson};
+  const SECTIONS = ${sectionsJson};
   const listEl = document.getElementById("productList");
   const selCountEl = document.getElementById("selCount");
   const errBox = document.getElementById("errBox");
@@ -175,15 +173,21 @@ export function generateStandaloneHtml(webhookUrl: string): string {
   const popup = document.getElementById("popup");
   const refIdEl = document.getElementById("refId");
   let openId = null;
+  let bioBagNoteVal = "";
 
   const state = {};
-  PRODUCTS.forEach(p => { state[p.id] = { opts: {}, qty: "", pairedQtys: {} }; });
+  PRODUCTS.forEach(p => { state[p.id] = { opts: {}, qty: "", pairedQtys: {}, groupQtys: {} }; });
 
   function getSummary(p) {
     const st = state[p.id];
     const chosen = Object.keys(st.opts).filter(k => st.opts[k]);
     const qtys = [];
-    if (p.pairedOptions) {
+    if (p.optionGroups) {
+      p.optionGroups.forEach(grp => {
+        const v = (st.groupQtys[grp.id] || "").trim();
+        if (v) qtys.push(grp.label + ": " + v);
+      });
+    } else if (p.pairedOptions) {
       p.pairedOptions.forEach(po => {
         const v = (st.pairedQtys[po.label] || "").trim();
         if (v) qtys.push(po.label + ": " + v);
@@ -199,110 +203,208 @@ export function generateStandaloneHtml(webhookUrl: string): string {
   }
 
   function renderProducts() {
-    let count = 0;
+    let count = bioBagNoteVal.trim() ? 1 : 0;
     listEl.innerHTML = "";
-    PRODUCTS.forEach(p => {
-      const sum = getSummary(p);
-      if (sum.has) count++;
-      const row = document.createElement("div");
-      row.className = "prod-row" + (openId === p.id ? " open" : "") + (sum.has ? " filled" : "");
 
-      const trigger = document.createElement("button");
-      trigger.type = "button";
-      trigger.className = "prod-btn";
-      trigger.innerHTML =
-        '<div class="prod-title-wrap">' +
-          '<div class="prod-title-line">' +
-            (sum.has ? '<span style="color:#008069;font-weight:700">&#10003;</span>' : '') +
-            '<span>' + p.title + '</span>' +
+    SECTIONS.forEach(secName => {
+      const banner = document.createElement("div");
+      banner.className = "sec-banner";
+      banner.innerHTML = "<h3>" + secName + "</h3>";
+      listEl.appendChild(banner);
+
+      const secProducts = PRODUCTS.filter(p => p.section === secName);
+      secProducts.forEach(p => {
+        const sum = getSummary(p);
+        if (sum.has) count++;
+        const row = document.createElement("div");
+        row.className = "prod-row" + (openId === p.id ? " open" : "") + (sum.has ? " filled" : "");
+
+        const trigger = document.createElement("button");
+        trigger.type = "button";
+        trigger.className = "prod-btn";
+        trigger.innerHTML =
+          '<div class="prod-title-wrap">' +
+            '<div class="prod-title-line">' +
+              (sum.has ? '<span style="color:#008069;font-weight:700">&#10003;</span>' : '') +
+              '<span>' + p.title + '</span>' +
+            '</div>' +
+            (openId !== p.id && sum.has ? '<div class="prod-summary">' + sum.text + '</div>' : '') +
           '</div>' +
-          (openId !== p.id && sum.has ? '<div class="prod-summary">' + sum.text + '</div>' : '') +
-        '</div>' +
-        '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>';
-      trigger.onclick = () => {
-        openId = openId === p.id ? null : p.id;
-        renderProducts();
-      };
-      row.appendChild(trigger);
+          '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+        trigger.onclick = () => {
+          openId = openId === p.id ? null : p.id;
+          renderProducts();
+        };
+        row.appendChild(trigger);
 
-      const body = document.createElement("div");
-      body.className = "prod-body";
+        const body = document.createElement("div");
+        body.className = "prod-body";
 
-      if (p.pairedOptions) {
-        p.pairedOptions.forEach(po => {
-          const item = document.createElement("div");
-          item.className = "paired-item";
-          const lbl = document.createElement("label");
-          lbl.className = "chip" + (state[p.id].opts[po.option] ? " active" : "");
-          const cb = document.createElement("input");
-          cb.type = "checkbox";
-          cb.checked = !!state[p.id].opts[po.option];
-          cb.onchange = () => {
-            state[p.id].opts[po.option] = cb.checked;
-            lbl.className = "chip" + (cb.checked ? " active" : "");
-          };
-          lbl.appendChild(cb);
-          lbl.appendChild(document.createTextNode(po.option));
-          const inp = document.createElement("input");
-          inp.type = "text";
-          inp.placeholder = "QTY (" + po.placeholder + ")";
-          inp.value = state[p.id].pairedQtys[po.label] || "";
-          inp.oninput = () => { state[p.id].pairedQtys[po.label] = inp.value; };
-          inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); openId = null; renderProducts(); } };
-          item.appendChild(lbl);
-          item.appendChild(inp);
-          body.appendChild(item);
-        });
-        const doneWrap = document.createElement("div");
-        doneWrap.style.textAlign = "right";
-        const done = document.createElement("button");
-        done.type = "button";
-        done.className = "done-btn";
-        done.textContent = "Done";
-        done.onclick = () => { openId = null; renderProducts(); };
-        doneWrap.appendChild(done);
-        body.appendChild(doneWrap);
-      } else {
-        if (p.options.length) {
-          const chips = document.createElement("div");
-          chips.className = "chips";
-          p.options.forEach(opt => {
+        if (p.optionGroups) {
+          p.optionGroups.forEach(grp => {
+            const gbox = document.createElement("div");
+            gbox.className = "group-box";
+            const chips = document.createElement("div");
+            chips.className = "chips";
+            grp.options.forEach(opt => {
+              const lbl = document.createElement("label");
+              lbl.className = "chip" + (state[p.id].opts[opt] ? " active" : "");
+              const cb = document.createElement("input");
+              cb.type = "checkbox";
+              cb.checked = !!state[p.id].opts[opt];
+              cb.onchange = () => {
+                state[p.id].opts[opt] = cb.checked;
+                lbl.className = "chip" + (cb.checked ? " active" : "");
+              };
+              lbl.appendChild(cb);
+              lbl.appendChild(document.createTextNode(opt));
+              chips.appendChild(lbl);
+            });
+            const inp = document.createElement("input");
+            inp.type = "text";
+            inp.placeholder = grp.qtyPlaceholder;
+            inp.value = state[p.id].groupQtys[grp.id] || "";
+            inp.oninput = () => { state[p.id].groupQtys[grp.id] = inp.value; };
+            inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); openId = null; renderProducts(); } };
+            gbox.appendChild(chips);
+            gbox.appendChild(inp);
+            body.appendChild(gbox);
+          });
+          const doneWrap = document.createElement("div");
+          doneWrap.style.textAlign = "right";
+          const done = document.createElement("button");
+          done.type = "button";
+          done.className = "done-btn";
+          done.textContent = "Done";
+          done.onclick = () => { openId = null; renderProducts(); };
+          doneWrap.appendChild(done);
+          body.appendChild(doneWrap);
+        } else if (p.pairedOptions) {
+          p.pairedOptions.forEach(po => {
+            const item = document.createElement("div");
+            item.className = "paired-item";
             const lbl = document.createElement("label");
-            lbl.className = "chip" + (state[p.id].opts[opt] ? " active" : "");
+            lbl.className = "chip" + (state[p.id].opts[po.option] ? " active" : "");
             const cb = document.createElement("input");
             cb.type = "checkbox";
-            cb.checked = !!state[p.id].opts[opt];
+            cb.checked = !!state[p.id].opts[po.option];
             cb.onchange = () => {
-              state[p.id].opts[opt] = cb.checked;
+              state[p.id].opts[po.option] = cb.checked;
               lbl.className = "chip" + (cb.checked ? " active" : "");
             };
             lbl.appendChild(cb);
-            lbl.appendChild(document.createTextNode(opt));
-            chips.appendChild(lbl);
+            lbl.appendChild(document.createTextNode(po.option));
+            const inp = document.createElement("input");
+            inp.type = "text";
+            inp.placeholder = "QTY (" + po.placeholder + ")";
+            inp.value = state[p.id].pairedQtys[po.label] || "";
+            inp.oninput = () => { state[p.id].pairedQtys[po.label] = inp.value; };
+            inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); openId = null; renderProducts(); } };
+            item.appendChild(lbl);
+            item.appendChild(inp);
+            body.appendChild(item);
           });
-          body.appendChild(chips);
+          const doneWrap = document.createElement("div");
+          doneWrap.style.textAlign = "right";
+          const done = document.createElement("button");
+          done.type = "button";
+          done.className = "done-btn";
+          done.textContent = "Done";
+          done.onclick = () => { openId = null; renderProducts(); };
+          doneWrap.appendChild(done);
+          body.appendChild(doneWrap);
+        } else {
+          if (p.options.length) {
+            const chips = document.createElement("div");
+            chips.className = "chips";
+            p.options.forEach(opt => {
+              const lbl = document.createElement("label");
+              lbl.className = "chip" + (state[p.id].opts[opt] ? " active" : "");
+              const cb = document.createElement("input");
+              cb.type = "checkbox";
+              cb.checked = !!state[p.id].opts[opt];
+              cb.onchange = () => {
+                state[p.id].opts[opt] = cb.checked;
+                lbl.className = "chip" + (cb.checked ? " active" : "");
+              };
+              lbl.appendChild(cb);
+              lbl.appendChild(document.createTextNode(opt));
+              chips.appendChild(lbl);
+            });
+            body.appendChild(chips);
+          }
+          const qrow = document.createElement("div");
+          qrow.className = "qty-row";
+          const inp = document.createElement("input");
+          inp.type = "text";
+          inp.placeholder = p.qtyPlaceholder || "Enter Your Quantity";
+          inp.value = state[p.id].qty;
+          inp.oninput = () => { state[p.id].qty = inp.value; };
+          inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); openId = null; renderProducts(); } };
+          const done = document.createElement("button");
+          done.type = "button";
+          done.className = "done-btn";
+          done.textContent = "Done";
+          done.onclick = () => { openId = null; renderProducts(); };
+          qrow.appendChild(inp);
+          qrow.appendChild(done);
+          body.appendChild(qrow);
         }
-        const qrow = document.createElement("div");
-        qrow.className = "qty-row";
-        const inp = document.createElement("input");
-        inp.type = "text";
-        inp.placeholder = p.qtyPlaceholder || "Enter Your Quantity";
-        inp.value = state[p.id].qty;
-        inp.oninput = () => { state[p.id].qty = inp.value; };
-        inp.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); openId = null; renderProducts(); } };
-        const done = document.createElement("button");
-        done.type = "button";
-        done.className = "done-btn";
-        done.textContent = "Done";
-        done.onclick = () => { openId = null; renderProducts(); };
-        qrow.appendChild(inp);
-        qrow.appendChild(done);
-        body.appendChild(qrow);
-      }
 
-      row.appendChild(body);
-      listEl.appendChild(row);
+        row.appendChild(body);
+        listEl.appendChild(row);
+      });
+
+      if (secName === "Bio Bag") {
+        const hasNote = !!bioBagNoteVal.trim();
+        const row15 = document.createElement("div");
+        row15.className = "prod-row" + (openId === 15 ? " open" : "") + (hasNote ? " filled" : "");
+        row15.style.borderBottom = "none";
+
+        const trigger15 = document.createElement("button");
+        trigger15.type = "button";
+        trigger15.className = "prod-btn";
+        trigger15.innerHTML =
+          '<div class="prod-title-wrap">' +
+            '<div class="prod-title-line">' +
+              (hasNote ? '<span style="color:#008069;font-weight:700">&#10003;</span>' : '') +
+              '<span>15) Bio Bag Printing Details &amp; Quantity</span>' +
+            '</div>' +
+            (openId !== 15 && hasNote ? '<div class="prod-summary">' + bioBagNoteVal.trim().replace(/</g, "&lt;") + '</div>' : '') +
+          '</div>' +
+          '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+        trigger15.onclick = () => {
+          openId = openId === 15 ? null : 15;
+          renderProducts();
+        };
+        row15.appendChild(trigger15);
+
+        const body15 = document.createElement("div");
+        body15.className = "prod-body";
+        const noteDesc = document.createElement("p");
+        noteDesc.style.cssText = "margin:0 0 8px;font-size:12px;color:#475569;line-height:1.5";
+        noteDesc.textContent = "*If you need printed color bio bags, please share your quality requirements and other details.";
+        const ta = document.createElement("textarea");
+        ta.placeholder = "Enter printing details & quantity...";
+        ta.value = bioBagNoteVal;
+        ta.oninput = () => { bioBagNoteVal = ta.value; };
+        const doneWrap15 = document.createElement("div");
+        doneWrap15.style.cssText = "text-align:right;margin-top:10px";
+        const done15 = document.createElement("button");
+        done15.type = "button";
+        done15.className = "done-btn";
+        done15.textContent = "Done";
+        done15.onclick = () => { openId = null; renderProducts(); };
+        doneWrap15.appendChild(done15);
+
+        body15.appendChild(noteDesc);
+        body15.appendChild(ta);
+        body15.appendChild(doneWrap15);
+        row15.appendChild(body15);
+        listEl.appendChild(row15);
+      }
     });
+
     selCountEl.textContent = count > 0 ? count + " selected" : "";
   }
 
@@ -340,7 +442,7 @@ export function generateStandaloneHtml(webhookUrl: string): string {
       city: String(fd.get("city") || "").trim(),
       contact,
       products: productsOut,
-      bioBagNote: String(fd.get("bioBagNote") || "").trim()
+      bioBagNote: bioBagNoteVal.trim()
     };
     btn.disabled = true;
     btn.textContent = "Submitting...";
@@ -352,7 +454,8 @@ export function generateStandaloneHtml(webhookUrl: string): string {
         body: JSON.stringify(payload)
       });
       form.reset();
-      PRODUCTS.forEach(p => { state[p.id] = { opts: {}, qty: "", pairedQtys: {} }; });
+      PRODUCTS.forEach(p => { state[p.id] = { opts: {}, qty: "", pairedQtys: {}, groupQtys: {} }; });
+      bioBagNoteVal = "";
       openId = null;
       renderProducts();
       refIdEl.textContent = "Reference ID: " + refId;

@@ -1343,7 +1343,7 @@ export const AdminSheetDashboard: React.FC<AdminSheetDashboardProps> = ({
             {selectedSubmission.bioBagNote && (
               <div className="mt-4">
                 <h4 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Bio Bag / Quality Note
+                  15) Bio Bag Printing Details &amp; Quantity
                 </h4>
                 <p className="mt-1 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800">
                   {selectedSubmission.bioBagNote}
