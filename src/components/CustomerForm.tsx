@@ -539,7 +539,7 @@ export const CustomerForm: React.FC<CustomerFormProps> = ({ onSubmitted }) => {
                 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl"
                 style={{ textWrap: 'balance' }}
               >
-                Fill பண்ணுங்க... Offer Price தெரிஞ்சுக்கோங்க...
+                ✅TICK HERE &amp; GET YOUR BEST OFFER PRICE
               </h1>
             </div>
           </div>

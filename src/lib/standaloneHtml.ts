@@ -101,7 +101,7 @@ export function generateStandaloneHtml(webhookUrl: string): string {
       <div class="topbar"></div>
       <div class="brand">
         <img src="${ASIAFORMS_LOGO_URL}" alt="Asiaforms logo" referrerpolicy="no-referrer" />
-        <h1>Fill பண்ணுங்க... Offer Price தெரிஞ்சுக்கோங்க...</h1>
+        <h1>✅TICK HERE &amp; GET YOUR BEST OFFER PRICE</h1>
       </div>
     </div>
 
