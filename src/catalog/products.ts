@@ -48,7 +48,7 @@ export const PRODUCTS: ProductSpec[] = [
     section: 'Billing Roll Products',
     name: '3 inch - 79mm x 40mtr',
     title: '2) 3 inch - 79mm x 40mtr',
-    options: ['Plain 48 GSM', 'Tint Roll (5 colors)', 'Border Roll (5 colors)'],
+    options: ['Plain 48 GSM', 'Plain 55 GSM', 'Tint Roll (5 colors)', 'Border Roll (5 colors)'],
     qtyPlaceholder: 'Enter Your Quantity',
   },
   {
